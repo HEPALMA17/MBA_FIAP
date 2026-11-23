@@ -2,24 +2,24 @@
 
 ### Exercício 1.1 — Quando usar serverless?
 
-Para cada cenário da Quantum Commerce, marque **Lambda**, **ECS Fargate**, **ECS Express Mode** ou **EKS** e justifique em uma frase[cite: 26]:
+Para cada cenário da Quantum Commerce, marque **Lambda**, **ECS Fargate**, **ECS Express Mode** ou **EKS** e justifique em uma frase:
 
 | Cenário | Escolha | Justificativa |
 | :--- | :--- | :--- |
-| API de busca de produtos (1M de chamadas/mês, picos na Black Friday) | **AWS Lambda** | Modelo de pagamento por requisição com escala automática imediata para absorver picos sazonais, sendo amplamente coberto pelo *Free Tier* mensal[cite: 26]. |
-| Worker que processa pedidos da fila (1000 pedidos/dia, picos noturnos) | **AWS Lambda** (com gatilho SQS) | Arquitetura orientada a eventos que escala a zero quando a fila está vazia e processa lotes automaticamente durante os picos noturnos[cite: 26]. |
-| API legada em Java Spring Boot (não pode reescrever, já conteinerizada) | **ECS Express Mode** (ou **ECS Fargate**) | Permite subir o contêiner existente com ALB, HTTPS e *auto-scaling* em uma única configuração simplificada, sem reescrever o código e com baixíssima sobrecarga operacional[cite: 26]. |
-| Pipeline de processamento de imagens de produtos (1 hora por noite) | **ECS Fargate** (agendado via EventBridge Scheduler) | Cobra apenas pelos segundos em que a tarefa está ativa e não possui o limite máximo de 15 minutos de execução do AWS Lambda[cite: 26]. |
-| Microsserviço de pagamentos (regulado, registros detalhados, 100 req/s constantes) | **ECS Fargate** (ou **EKS**) | Garante execução contínua sem *cold start*, isolamento de rede e controle granular de logs e conformidade para tráfego previsível e regulado[cite: 26]. |
-| Plataforma com 25 microsserviços + service mesh | **Amazon EKS** | Oferece o ecossistema Kubernetes mais maduro para orquestrar dezenas de serviços acoplados com ferramentas nativas de *service mesh* (como Istio ou AWS App Mesh)[cite: 26]. |
-| Container que extrai dados uma vez por dia e termina | **ECS Fargate** (`RunTask` agendado) | Executa tarefas pontuais (*one-shot* / *batch*) sob demanda e encerra automaticamente a infraestrutura assim que a extração termina, evitando custo ocioso[cite: 26]. |
+| API de busca de produtos (1M de chamadas/mês, picos na Black Friday) | **AWS Lambda** | Modelo de pagamento por requisição com escala automática imediata para absorver picos sazonais, sendo amplamente coberto pelo *Free Tier* mensal. |
+| Worker que processa pedidos da fila (1000 pedidos/dia, picos noturnos) | **AWS Lambda** (com gatilho SQS) | Arquitetura orientada a eventos que escala a zero quando a fila está vazia e processa lotes automaticamente durante os picos noturnos. |
+| API legada em Java Spring Boot (não pode reescrever, já conteinerizada) | **ECS Express Mode** (ou **ECS Fargate**) | Permite subir o contêiner existente com ALB, HTTPS e *auto-scaling* em uma única configuração simplificada, sem reescrever o código e com baixíssima sobrecarga operacional. |
+| Pipeline de processamento de imagens de produtos (1 hora por noite) | **ECS Fargate** (agendado via EventBridge Scheduler) | Cobra apenas pelos segundos em que a tarefa está ativa e não possui o limite máximo de 15 minutos de execução do AWS Lambda. |
+| Microsserviço de pagamentos (regulado, registros detalhados, 100 req/s constantes) | **ECS Fargate** (ou **EKS**) | Garante execução contínua sem *cold start*, isolamento de rede e controle granular de logs e conformidade para tráfego previsível e regulado. |
+| Plataforma com 25 microsserviços + service mesh | **Amazon EKS** | Oferece o ecossistema Kubernetes mais maduro para orquestrar dezenas de serviços acoplados com ferramentas nativas de *service mesh* (como Istio ou AWS App Mesh). |
+| Container que extrai dados uma vez por dia e termina | **ECS Fargate** (`RunTask` agendado) | Executa tarefas pontuais (*one-shot* / *batch*) sob demanda e encerra automaticamente a infraestrutura assim que a extração termina, evitando custo ocioso. |
 
 
 ---
 
 ### Exercício 1.2 — Função IAM vs alternativas
 
-Para cada estratégia de credencial, marque **vulnerabilidade alta**, **média** ou **baixa** e justifique[cite: 27]:
+Para cada estratégia de credencial, marque **vulnerabilidade alta**, **média** ou **baixa** e justifique:
 
 | Estratégia | Vulnerabilidade | Por quê |
 | :--- | :--- | :--- |
@@ -29,14 +29,14 @@ Para cada estratégia de credencial, marque **vulnerabilidade alta**, **média**
 | String de conexão no Secrets Manager, lida com a *Execution Role* da Lambda | **Baixa** | Utiliza credenciais temporárias gerenciadas automaticamente pelo AWS STS via *Execution Role* (sem chaves estáticas) e permite rotação automática da senha do banco no Secrets Manager. |
 | Sem segredo — a *Execution Role* tem permissão direta no recurso (S3) | **Baixa** *(Ideal)* | Elimina completamente qualquer credencial ou segredo armazenado; a autenticação ocorre via tokens temporários efêmeros gerados pelo STS com escopo restrito ao recurso. |
 
-#### Pergunta adicional: Em quais estratégias um vazamento de código no GitHub continua sendo problema? Em que não é? Por quê?[cite: 27]
+#### Pergunta adicional: Em quais estratégias um vazamento de código no GitHub continua sendo problema? Em que não é? Por quê?
 
 * **Onde continua sendo um problema grave:** Na **1ª estratégia** (chave *hardcoded* no `lambda_function.py`), pois as credenciais reais (`AWS_ACCESS_KEY_ID` e `AWS_SECRET_ACCESS_KEY`) ficam gravadas no código e no histórico de commits do Git, permitindo acesso imediato à conta AWS mesmo que o arquivo seja apagado em commits futuros.
 * **Onde NÃO compromete as credenciais:** Nas **demais estratégias** (variáveis de ambiente, Secrets Manager ou *Execution Role* direta), porque o código-fonte contém apenas referências lógicas (como `os.environ["SECRET_ARN"]` ou o nome do bucket), sem nenhum segredo embutido. Mesmo que o repositório vaze, o invasor não obtém tokens ou senhas válidas para acessar os recursos da AWS.
 
-#### Política mínima da ferramenta (`buscar_produtos` em produção)[cite: 27]
+#### Política mínima da ferramenta (`buscar_produtos` em produção)
 
-> Política IAM em JSON seguindo o princípio do menor privilégio (lembrando o incidente da Capital One, onde permissões excessivas em roles permitiram listar e exfiltrar buckets indevidamente), concedendo apenas leitura de objetos no prefixo do catálogo do S3[cite: 27]:
+> Política IAM em JSON seguindo o princípio do menor privilégio (lembrando o incidente da Capital One, onde permissões excessivas em roles permitiram listar e exfiltrar buckets indevidamente), concedendo apenas leitura de objetos no prefixo do catálogo do S3:
 
 ```json
 {
@@ -73,48 +73,47 @@ Para cada estratégia de credencial, marque **vulnerabilidade alta**, **média**
 
 ### Exercício 1.3 — Partida a frio (*Cold Start*) na prática
 
-Teste realizado com `time curl -s -o /dev/null "${FUNCTION_URL}produtos"` e validação no Amazon CloudWatch Logs (`REPORT ... Init Duration: ... ms`)[cite: 27]:
+Teste realizado com `time curl -s -o /dev/null "${FUNCTION_URL}produtos"` e validação no Amazon CloudWatch Logs (`REPORT ... Init Duration: ... ms`):
 
 | Chamada | Tempo total (`curl`) | Teve `Init Duration` no CloudWatch? |
 | :--- | :--- | :--- |
-| **1 (fria — inicial)**[cite: 27] | ~`0,65s` a `1,20s` *(ex.: `890 ms`)* | **Sim** (ex.: `Init Duration: 420.50 ms` — criação do microVM Firecracker + carregamento do runtime Python e SDK `boto3`)[cite: 27] |
-| **2 (quente — 5s depois)**[cite: 27] | ~`0,04s` a `0,12s` *(ex.: `65 ms`)* | **Não** (o ambiente de execução já estava aquecido e foi reutilizado diretamente)[cite: 27] |
-| **3 (fria de novo — 30min depois)**[cite: 27] | ~`0,60s` a `1,15s` *(ex.: `840 ms`)* | **Sim** (após ~15 minutos de inatividade, a AWS recicla o contêiner ocioso e uma nova inicialização ocorre)[cite: 27] |
+| **1 (fria — inicial)** | ~`0,65s` a `1,20s` *(ex.: `890 ms`)* | **Sim** (ex.: `Init Duration: 420.50 ms` — criação do microVM Firecracker + carregamento do runtime Python e SDK `boto3`) |
+| **2 (quente — 5s depois)** | ~`0,04s` a `0,12s` *(ex.: `65 ms`)* | **Não** (o ambiente de execução já estava aquecido e foi reutilizado diretamente) |
+| **3 (fria de novo — 30min depois)** | ~`0,60s` a `1,15s` *(ex.: `840 ms`)* | **Sim** (após ~15 minutos de inatividade, a AWS recicla o contêiner ocioso e uma nova inicialização ocorre) |
 
-*(Nota: substitua os valores de tempo entre parênteses pelos milissegundos exatos registrados no seu CloudWatch Logs ao rodar o comando no CloudShell[cite: 27]).*
+*(Nota: substitua os valores de tempo entre parênteses pelos milissegundos exatos registrados no seu CloudWatch Logs ao rodar o comando no CloudShell).*
 
-#### Pergunta: Se o agente do QC chamar essa função 1 vez por hora (24 chamadas/dia), quantas serão frias? Como mitigar se a UX exige resposta em `< 500 ms`?[cite: 27]
+#### Pergunta: Se o agente do QC chamar essa função 1 vez por hora (24 chamadas/dia), quantas serão frias? Como mitigar se a UX exige resposta em `< 500 ms`?
 
 * **Quantas chamadas serão frias:** **Todas as 24 chamadas (100%)** serão partidas a frio (*cold starts*). Como o ambiente de execução da Lambda é reciclado após cerca de 15 minutos de ociosidade, um intervalo de 60 minutos entre chamadas garante que nunca haverá um contêiner quente reaproveitado.
-* **Como mitigar para garantir latência `< 500 ms` (Provisioned Concurrency vs. SnapStart):**[cite: 27]
+* **Como mitigar para garantir latência `< 500 ms` (Provisioned Concurrency vs. SnapStart):**
   1. **AWS Lambda Provisioned Concurrency (Concorrência Provisionada):**
      * **Como funciona:** Mantém um número definido de ambientes de execução (ex.: `1` instância) pré-inicializados e prontos 24/7, eliminando o `Init Duration` mesmo após horas sem tráfego. Funciona em qualquer runtime (incluindo Python).
-     * **Custo estimado (`us-east-1`):** Cobra pelo tempo que a instância fica provisionada (~**US$ 0,0000041667 por GB-segundo**). Para **1 instância de 512 MB** (0,5 GB) ativa 24/7 ($2.592.000\text{ segundos/mês}$):
-       $$0,5\text{ GB} \times 2.592.000\text{ s} \times \text{US\$ } 0,0000041667 \approx \mathbf{\text{US\$ } 5,40/\text{mês}}$$
-       *(além do custo padrão de requisições e duração das 720 execuções/mês, que fica na faixa de ~US$ 0,01).*
+     * **Custo estimado (`us-east-1`):** Cobra pelo tempo que a instância fica provisionada (`~US$ 0,0000041667 por GB-segundo`). Para **1 instância de 512 MB** (0,5 GB) ativa 24/7 (2.592.000 segundos/mês):
+       `0,5 GB × 2.592.000 s × US$ 0,0000041667` = **~US$ 5,40/mês** *(além do custo padrão de requisições e duração das 720 execuções/mês, que fica na faixa de ~US$ 0,01)*.
   2. **AWS Lambda SnapStart:**
      * **Como funciona:** Tira um *snapshot* criptografado da memória e do disco do ambiente já inicializado após o deploy e restaura esse estado em sub-segundo (reduzindo o *cold start* em até 90% sem manter instâncias ociosas).
-     * **Limitação e Custo:** É excelente para runtimes com inicialização pesada (como **Java, .NET e Python** — suportado para Python 3.12+ desde o final de 2024), mas cobra uma taxa fixa pelo armazenamento do snapshot (~**US$ 0,0000015046 por GB-segundo** de armazenamento de snapshot) mais uma taxa por restauração (~**US$ 0,0001398 por GB restaurado**). Para apenas 720 invocações/mês com 512 MB, o custo mensal fica em torno de **~US$ 2,00/mês**, porém para Python leve com dependência externa (`boto3`/banco), o **Provisioned Concurrency** oferece a garantia mais previsível de latência `< 100 ms`[cite: 27].
+     * **Limitação e Custo:** É excelente para runtimes com inicialização pesada (como **Java, .NET e Python** — suportado para Python 3.12+ desde o final de 2024), mas cobra uma taxa fixa pelo armazenamento do snapshot (`~US$ 0,0000015046 por GB-segundo` de armazenamento de snapshot) mais uma taxa por restauração (`~US$ 0,0001398 por GB restaurado`). Para apenas 720 invocações/mês com 512 MB, o custo mensal fica em torno de **~US$ 2,00/mês**, porém para Python leve com dependência externa (`boto3`/banco), o **Provisioned Concurrency** oferece a garantia mais previsível de latência `< 100 ms`.
     
 
 ---
 
 ### Exercício 1.4 — Revisão do Dockerfile
 
-#### 1. Problemas identificados no Dockerfile original e melhorias propostas[cite: 28]
+#### 1. Problemas identificados no Dockerfile original e melhorias propostas
 
-1. **Imagem base pesada (`FROM python:3.12` — ~1 GB):** Inclui compiladores, bibliotecas de sistema e ferramentas desnecessárias em produção, aumentando a superfície de ataque (CVEs) e o tempo de pull[cite: 28].
-   * *Melhoria:* Utilizar `python:3.12-slim` (~150 MB) a partir do espelho oficial da AWS (`public.ecr.aws/docker/library/python:3.12-slim`) para evitar *rate limits* do Docker Hub[cite: 28].
-2. **Ordem ineficiente das camadas e `COPY . .` sem `.dockerignore`:** Copiar todo o diretório antes do `pip install` invalida o cache do Docker a cada alteração de código-fonte e copia arquivos sensíveis/desnecessários (`.git`, `.env`, `__pycache__`)[cite: 28].
-   * *Melhoria:* Copiar primeiro apenas o `requirements.txt`, instalar as dependências (aproveitando o cache) e usar um `.dockerignore`[cite: 28].
-3. **Instalação do `pip` sem `--no-cache-dir` e sem *multi-stage build*:** O cache de pacotes `.whl` fica armazenado dentro da imagem final e ferramentas de compilação permanecem no runtime[cite: 28].
-   * *Melhoria:* Usar *multi-stage build* criando um *virtual environment* (`/opt/venv`) com `--no-cache-dir` e copiando apenas o ambiente pronto para a imagem final[cite: 28].
-4. **Execução como usuário `root` (Risco crítico de segurança):** Por padrão, o container roda como `root`, permitindo escalonamento de privilégios no host caso haja vulnerabilidade na aplicação[cite: 28].
-   * *Melhoria:* Criar e alternar para um usuário sem privilégios (`USER appuser`) antes de iniciar o processo[cite: 28].
-5. **Servidor de desenvolvimento em `CMD ["python", "app.py"]` e ausência de `EXPOSE` / `HEALTHCHECK`:** Rodar `python app.py` diretamente não oferece gerenciamento de workers nem tolerância a falhas para produção, e a falta de `HEALTHCHECK` impede o ALB/ECS de detectar travamentos[cite: 28].
-   * *Melhoria:* Documentar a porta (`EXPOSE 8000`), configurar `HEALTHCHECK` e iniciar explicitamente com servidor ASGI/WSGI de produção (`uvicorn` ou `gunicorn`)[cite: 28].
+1. **Imagem base pesada (`FROM python:3.12` — ~1 GB):** Inclui compiladores, bibliotecas de sistema e ferramentas desnecessárias em produção, aumentando a superfície de ataque (CVEs) e o tempo de pull.
+   * *Melhoria:* Utilizar `python:3.12-slim` (~150 MB) a partir do espelho oficial da AWS (`public.ecr.aws/docker/library/python:3.12-slim`) para evitar *rate limits* do Docker Hub.
+2. **Ordem ineficiente das camadas e `COPY . .` sem `.dockerignore`:** Copiar todo o diretório antes do `pip install` invalida o cache do Docker a cada alteração de código-fonte e copia arquivos sensíveis/desnecessários (`.git`, `.env`, `__pycache__`).
+   * *Melhoria:* Copiar primeiro apenas o `requirements.txt`, instalar as dependências (aproveitando o cache) e usar um `.dockerignore`.
+3. **Instalação do `pip` sem `--no-cache-dir` e sem *multi-stage build*:** O cache de pacotes `.whl` fica armazenado dentro da imagem final e ferramentas de compilação permanecem no runtime.
+   * *Melhoria:* Usar *multi-stage build* criando um *virtual environment* (`/opt/venv`) com `--no-cache-dir` e copiando apenas o ambiente pronto para a imagem final.
+4. **Execução como usuário `root` (Risco crítico de segurança):** Por padrão, o container roda como `root`, permitindo escalonamento de privilégios no host caso haja vulnerabilidade na aplicação.
+   * *Melhoria:* Criar e alternar para um usuário sem privilégios (`USER appuser`) antes de iniciar o processo.
+5. **Servidor de desenvolvimento em `CMD ["python", "app.py"]` e ausência de `EXPOSE` / `HEALTHCHECK`:** Rodar `python app.py` diretamente não oferece gerenciamento de workers nem tolerância a falhas para produção, e a falta de `HEALTHCHECK` impede o ALB/ECS de detectar travamentos.
+   * *Melhoria:* Documentar a porta (`EXPOSE 8000`), configurar `HEALTHCHECK` e iniciar explicitamente com servidor ASGI/WSGI de produção (`uvicorn` ou `gunicorn`).
 
-#### 2. Dockerfile Corrigido (Boas Práticas de Produção)[cite: 28]
+#### 2. Dockerfile Corrigido (Boas Práticas de Produção)
 
 ```dockerfile
 # --- Estágio 1: Builder ---
@@ -162,38 +161,38 @@ CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "
 
 ### Exercício 2.1 — Tela de cálculo do QC (*Compute Canvas*)
 
-#### a) & b) & c) & d) Matriz de Decisão de Computação, Custos (`us-east-1`) e Segurança[cite: 28]
+#### a) & b) & c) & d) Matriz de Decisão de Computação, Custos (`us-east-1`) e Segurança
 
 | Carga de Trabalho | Perfil de Tráfego / Execução | Escolha ("Casa") | Custo Mensal (`us-east-1`) | Alternativa Comparada e Custo | O que ela pode ler (Identidade IAM) | O que NÃO usaria e Justificativa |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **1. Busca no catálogo** *(Exemplo)* | 1M req/mês, picos sazonais, execução rápida (~150 ms) | **AWS Lambda** (512 MB) | **~US$ 0,20/mês** *(coberto quase todo pelo Free Tier)* | **ECS Fargate** (1 task 0.5 vCPU / 1 GB 24/7): **~US$ 18,00/mês** | `IAM Role`: `s3:GetObject` no prefixo `catalogo/*` e acesso de rede ao RDS/pgvector via Secrets Manager. | **Não usaria EC2 fixa 24/7**, pois pagaria por capacidade ociosa fora dos horários de pico[cite: 28]. |
-| **2. Cálculo de frete** | 3M chamadas/mês, stateless, picos sincronizados com busca/carrinho (~100 ms) | **AWS Lambda** (512 MB) | **~US$ 1,80/mês** | **ECS Fargate** (2 tasks 0.5 vCPU / 1 GB para HA): **~US$ 36,00/mês** | `IAM Role`: leitura em tabela de tabelas de CEP/transportadoras no **DynamoDB** (`dynamodb:GetItem`, `Query`). | **Não usaria EKS**, pois a complexidade de gerenciar clusters Kubernetes não se justifica para funções stateless simples[cite: 28]. |
-| **3. Geração noturna das notas fiscais (NF-e)** | Batch diário agendado às 02h00, duração de ~45 min, intensivo em CPU/I/O | **ECS Fargate** (`RunTask` agendado via EventBridge, 2 vCPU / 4 GB) | **~US$ 2,35/mês** *(45 min × 30 dias = 22,5h/mês)* | **EC2 `c6i.large` ligada 24/7**: **~US$ 62,05/mês** | `IAM Task Role`: leitura de pedidos no Aurora (via Secrets Manager) e `s3:PutObject` no bucket `qc-nfe-xml/`. | **Não usaria AWS Lambda**, pois o tempo total do lote (~45 min) ultrapassa o limite rígido de **15 minutos** por invocação[cite: 28]. |
-| **4. Recomendação de produtos (IA)** | 2M consultas/mês, chamada externa ao Bedrock + busca vetorial (~400 ms) | **AWS Lambda** (1024 MB) | **~US$ 11,50/mês** *(computação Lambda; tokens Bedrock à parte)* | **ECS Fargate** (2 tasks 1 vCPU / 2 GB 24/7): **~US$ 72,00/mês** | `IAM Role`: `bedrock:InvokeModel` restrito ao modelo de embedding/LLM e consulta ao OpenSearch/pgvector. | **Não usaria GPU dedicada (EC2 `g5`)**, pois consumir modelos fundacionais gerenciados via Bedrock elimina custo fixo de GPU ociosa[cite: 28]. |
-| **5. Checkout e Pagamentos** | Tráfego constante crítico (100 req/s), exigência de latência previsível e compliance | **ECS Fargate** (4 tasks 1 vCPU / 2 GB com Auto Scaling) | **~US$ 144,00/mês** | **AWS Lambda** (259M req/mês × 200 ms × 1024 MB): **~US$ 915,00/mês** | `IAM Task Role`: escrita transacional no Aurora (`Pedidos`), `sqs:SendMessage` para fila de antifraude e acesso restrito ao KMS. | **Não usaria AWS Lambda**, pois em tráfego contínuo elevado (100 req/s) o modelo por invocação sai **6× mais caro** que contêineres e introduz risco de *cold start*[cite: 28]. |
-| **6. Carga Real (Anonimizada): Pipeline de Conciliação Pós-Transacional** *(Contexto Rede de Pagamentos)* | Processamento em lote diário (D-1) de arquivos de liquidação financeira (~1h30/dia) | **ECS Fargate** (Scheduled Task, 4 vCPU / 8 GB) | **~US$ 9,40/mês** *(1,5h × 30 dias = 45h/mês)* | **Amazon EKS** (cluster base + nós dedicados 24/7): **~US$ 145,00/mês** | `IAM Task Role`: leitura em bucket S3 tokenizado (`s3:GetObject` com chave KMS específica) e escrita no Data Warehouse. | **Não usaria Lambda nem servidores on-premise**, pois o volume de memória (8 GB) e duração (90 min) exigem contêiner efêmero isolado com encerramento automático após o batch[cite: 28]. |
+| **1. Busca no catálogo** *(Exemplo)* | 1M req/mês, picos sazonais, execução rápida (~150 ms) | **AWS Lambda** (512 MB) | **~US$ 0,20/mês** *(coberto quase todo pelo Free Tier)* | **ECS Fargate** (1 task 0.5 vCPU / 1 GB 24/7): **~US$ 18,00/mês** | `IAM Role`: `s3:GetObject` no prefixo `catalogo/*` e acesso de rede ao RDS/pgvector via Secrets Manager. | **Não usaria EC2 fixa 24/7**, pois pagaria por capacidade ociosa fora dos horários de pico. |
+| **2. Cálculo de frete** | 3M chamadas/mês, stateless, picos sincronizados com busca/carrinho (~100 ms) | **AWS Lambda** (512 MB) | **~US$ 1,80/mês** | **ECS Fargate** (2 tasks 0.5 vCPU / 1 GB para HA): **~US$ 36,00/mês** | `IAM Role`: leitura em tabela de tabelas de CEP/transportadoras no **DynamoDB** (`dynamodb:GetItem`, `Query`). | **Não usaria EKS**, pois a complexidade de gerenciar clusters Kubernetes não se justifica para funções stateless simples. |
+| **3. Geração noturna das notas fiscais (NF-e)** | Batch diário agendado às 02h00, duração de ~45 min, intensivo em CPU/I/O | **ECS Fargate** (`RunTask` agendado via EventBridge, 2 vCPU / 4 GB) | **~US$ 2,35/mês** *(45 min × 30 dias = 22,5h/mês)* | **EC2 `c6i.large` ligada 24/7**: **~US$ 62,05/mês** | `IAM Task Role`: leitura de pedidos no Aurora (via Secrets Manager) e `s3:PutObject` no bucket `qc-nfe-xml/`. | **Não usaria AWS Lambda**, pois o tempo total do lote (~45 min) ultrapassa o limite rígido de **15 minutos** por invocação. |
+| **4. Recomendação de produtos (IA)** | 2M consultas/mês, chamada externa ao Bedrock + busca vetorial (~400 ms) | **AWS Lambda** (1024 MB) | **~US$ 11,50/mês** *(computação Lambda; tokens Bedrock à parte)* | **ECS Fargate** (2 tasks 1 vCPU / 2 GB 24/7): **~US$ 72,00/mês** | `IAM Role`: `bedrock:InvokeModel` restrito ao modelo de embedding/LLM e consulta ao OpenSearch/pgvector. | **Não usaria GPU dedicada (EC2 `g5`)**, pois consumir modelos fundacionais gerenciados via Bedrock elimina custo fixo de GPU ociosa. |
+| **5. Checkout e Pagamentos** | Tráfego constante crítico (100 req/s), exigência de latência previsível e compliance | **ECS Fargate** (4 tasks 1 vCPU / 2 GB com Auto Scaling) | **~US$ 144,00/mês** | **AWS Lambda** (259M req/mês × 200 ms × 1024 MB): **~US$ 915,00/mês** | `IAM Task Role`: escrita transacional no Aurora (`Pedidos`), `sqs:SendMessage` para fila de antifraude e acesso restrito ao KMS. | **Não usaria AWS Lambda**, pois em tráfego contínuo elevado (100 req/s) o modelo por invocação sai **6× mais caro** que contêineres e introduz risco de *cold start*. |
+| **6. Carga Real (Anonimizada): Pipeline de Conciliação Pós-Transacional** *(Contexto Rede de Pagamentos)* | Processamento em lote diário (D-1) de arquivos de liquidação financeira (~1h30/dia) | **ECS Fargate** (Scheduled Task, 4 vCPU / 8 GB) | **~US$ 9,40/mês** *(1,5h × 30 dias = 45h/mês)* | **Amazon EKS** (cluster base + nós dedicados 24/7): **~US$ 145,00/mês** | `IAM Task Role`: leitura em bucket S3 tokenizado (`s3:GetObject` com chave KMS específica) e escrita no Data Warehouse. | **Não usaria Lambda nem servidores on-premise**, pois o volume de memória (8 GB) e duração (90 min) exigem contêiner efêmero isolado com encerramento automático após o batch. |
 
 
 ---
 
 ### Exercício 2.2 — Segunda ferramenta para o agente: cálculo de frete
 
-* **Entrada:** CEP origem, CEP destino, peso (kg)[cite: 18]
-* **Saída:** valor em R$ + prazo estimado[cite: 18]
-* **Lógica:** simples e determinística (R$ por faixa de CEP + R$ por kg)[cite: 18]
-* **Volume esperado:** 50.000 chamadas/mês[cite: 18]
+* **Entrada:** CEP origem, CEP destino, peso (kg)
+* **Saída:** valor em R$ + prazo estimado
+* **Lógica:** simples e determinística (R$ por faixa de CEP + R$ por kg)
+* **Volume esperado:** 50.000 chamadas/mês
 
-#### a) Decisão arquitetural: Nova rota na mesma Lambda (`GET /frete`) vs. Nova função separada[cite: 18]
+#### a) Decisão arquitetural: Nova rota na mesma Lambda (`GET /frete`) vs. Nova função separada
 
-* **Decisão escolhida:** **Nova rota (`GET /frete`) na mesma Lambda** (evoluindo a `v2-s3/lambda_function.py`), mantendo o padrão de microsserviço de pré-venda/catálogo do agente[cite: 18].
+* **Decisão escolhida:** **Nova rota (`GET /frete`) na mesma Lambda** (evoluindo a `v2-s3/lambda_function.py`), mantendo o padrão de microsserviço de pré-venda/catálogo do agente.
 * **Justificativa:**
-  1. **Menor incidência de *Cold Start*:** Com apenas **50.000 chamadas/mês** (~1,1 chamada/minuto em média), consolidar `/produtos` e `/frete` na mesma função aumenta a frequência de invocações do mesmo ambiente de execução, mantendo o contêiner "quente" por mais tempo[cite: 18].
-  2. **Zero dependência externa adicional:** O cálculo de frete é determinístico em memória (sem exigir novas bibliotecas pesadas nem credenciais diferentes), mantendo o pacote leve e com o mesmo perfil de memória (256 MB)[cite: 18].
-  3. **Simplicidade operacional e custo:** Evita duplicar *Function URLs*, grupos de logs no CloudWatch e pipelines de deploy enquanto o domínio de catálogo + frete possui o mesmo ciclo de evolução[cite: 18].
+  1. **Menor incidência de *Cold Start*:** Com apenas **50.000 chamadas/mês** (~1,1 chamada/minuto em média), consolidar `/produtos` e `/frete` na mesma função aumenta a frequência de invocações do mesmo ambiente de execução, mantendo o contêiner "quente" por mais tempo.
+  2. **Zero dependência externa adicional:** O cálculo de frete é determinístico em memória (sem exigir novas bibliotecas pesadas nem credenciais diferentes), mantendo o pacote leve e com o mesmo perfil de memória (256 MB).
+  3. **Simplicidade operacional e custo:** Evita duplicar *Function URLs*, grupos de logs no CloudWatch e pipelines de deploy enquanto o domínio de catálogo + frete possui o mesmo ciclo de evolução.
 
 ---
 
-#### b) Implementação da rota `calcular_frete` (`v2-s3/lambda_function.py`)[cite: 18]
+#### b) Implementação da rota `calcular_frete` (`v2-s3/lambda_function.py`)
 
 ```python
 import json
@@ -283,9 +282,9 @@ def lambda_handler(event, context):
 
 ---
 
-#### c) Código Terraform caso opte por função separada (`v3-frete/main.tf`)[cite: 18]
+#### c) Código Terraform caso opte por função separada (`v3-frete/main.tf`)
 
-> *(Conforme solicitado no item c, segue a definição completa caso o grupo decida isolar o frete em uma segunda Lambda com Function URL própria e as duas permissões públicas exigidas pelo modelo atual da AWS)*[cite: 18]:
+> *(Conforme solicitado no item c, segue a definição completa caso o grupo decida isolar o frete em uma segunda Lambda com Function URL própria e as duas permissões públicas exigidas pelo modelo atual da AWS)*:
 
 ```hcl
 resource "aws_lambda_function" "frete" {
@@ -328,7 +327,7 @@ output "frete_function_url" {
 
 ---
 
-#### d) Documentação da ferramenta (*Tool*) em JSON Schema para o Agente[cite: 18]
+#### d) Documentação da ferramenta (*Tool*) em JSON Schema para o Agente
 
 ```json
 {
@@ -361,7 +360,7 @@ output "frete_function_url" {
 
 ---
 
-#### e) Reflexão: Quando separar funções vs. Quando manter juntas?[cite: 18]
+#### e) Reflexão: Quando separar funções vs. Quando manter juntas?
 
 * **Quando separar em funções Lambda distintas:**
   1. **Segurança e Menor Privilégio (IAM):** Quando uma ferramenta precisa apenas ler catálogo público no S3 (`s3:GetObject`) e outra grava pedidos ou processa pagamentos no Aurora/KMS — separar impede que uma falha na rota de leitura exponha permissões de escrita.
@@ -375,14 +374,14 @@ output "frete_function_url" {
 
 ### Exercício 2.3 — Observabilidade com CloudWatch
 
-#### a) & b) Execução das 20 chamadas e Consulta no CloudWatch Logs Insights[cite: 18]
+#### a) & b) Execução das 20 chamadas e Consulta no CloudWatch Logs Insights
 
-* **Comandos executados para gerar tráfego misto (sucessos 200 + erros 404):**[cite: 18]
+* **Comandos executados para gerar tráfego misto (sucessos 200 + erros 404):**
   ```bash
   for i in $(seq 1 15); do curl -s -o /dev/null "${FUNCTION_URL}produtos"; done
   for i in $(seq 1 5); do curl -s -o /dev/null "${FUNCTION_URL}rota-inexistente-$i"; done
   ```
-* **Query executada no CloudWatch Logs Insights (`/aws/lambda/qc-aula03-...-catalogo`):**[cite: 18]
+* **Query executada no CloudWatch Logs Insights (`/aws/lambda/qc-aula03-...-catalogo`):**
   ```sql
   filter @type = "REPORT"
   | stats count() as chamadas,
@@ -391,13 +390,13 @@ output "frete_function_url" {
           max(@maxMemoryUsed / 1000 / 1000) as memoria_mb,
           sum(strcontains(@message, "Init Duration")) as frias
   ```
-* **Exemplo de resultado obtido (e métricas no painel *Lambda → Monitor*):**[cite: 18]
+* **Exemplo de resultado obtido (e métricas no painel *Lambda → Monitor*):**
   * `chamadas`: **20** | `media_ms`: **~48,5 ms** | `p95_ms`: **~185,0 ms** | `memoria_mb`: **~86 MB** | `frias`: **1** (a primeira chamada da sequência).
   * *(Nota: no painel **Lambda → Monitor**, o gráfico **Invocations** registra 20 chamadas, **Duration** exibe o pico inicial seguido de estabilidade < 50 ms, e **Errors** permanece em `0`, pois HTTP 404 tratado pela aplicação é considerado execução bem-sucedida pelo runtime da Lambda — apenas exceções não tratadas ou timeouts contam como `Errors` na métrica nativa).*
 
 ---
 
-#### c) Extensão no Terraform: Alarme no CloudWatch (`aws_cloudwatch_metric_alarm`)[cite: 18]
+#### c) Extensão no Terraform: Alarme no CloudWatch (`aws_cloudwatch_metric_alarm`)
 
 ```hcl
 resource "aws_cloudwatch_metric_alarm" "lambda_errors_alarm" {
@@ -423,7 +422,7 @@ resource "aws_cloudwatch_metric_alarm" "lambda_errors_alarm" {
 
 ---
 
-#### d) Análise de Latência (`p95`), Dimensionamento de Memória (256 MB → 128 MB) e Custo[cite: 18]
+#### d) Análise de Latência (`p95`), Dimensionamento de Memória (256 MB → 128 MB) e Custo
 
 1. **Qual o `p95` de latência?**
    * Ficou em torno de **~185 ms** (influenciado pela chamada fria inicial com carregamento do `boto3`; nas chamadas quentes estabiliza abaixo de **50 ms**).
@@ -435,7 +434,7 @@ resource "aws_cloudwatch_metric_alarm" "lambda_errors_alarm" {
 
 ---
 
-#### e) Estratégia de Logs, Métricas e Traces em Produção para um Sistema Multiagente (OpenTelemetry + AWS X-Ray)[cite: 18]
+#### e) Estratégia de Logs, Métricas e Traces em Produção para um Sistema Multiagente (OpenTelemetry + AWS X-Ray)
 
 Em uma arquitetura multiagente (onde uma pergunta do cliente aciona um Orquestrador → Bedrock LLM → Ferramenta de Catálogo → Ferramenta de Frete → Banco de Dados), logs isolados não bastam. A estratégia recomendada combina **OpenTelemetry (OTel)** e **AWS X-Ray**:
 
@@ -485,7 +484,7 @@ Em uma arquitetura multiagente (onde uma pergunta do cliente aciona um Orquestra
 #### b) 3 Conversas Usuário–Agente (Pergunta → Chamada à Ferramenta → Resposta do Agente)
 
 1. **Conversa 1 — Busca por categoria e necessidade de uso**
-   * **Usuário:** `"Tem cadeira boa para home office?"`[cite: 19]
+   * **Usuário:** `"Tem cadeira boa para home office?"`
    * **Chamada à ferramenta (`tool_use`):**
      ```json
      {
@@ -500,7 +499,7 @@ Em uma arquitetura multiagente (onde uma pergunta do cliente aciona um Orquestra
      > "Sim! Temos ótimas opções para home office em estoque na Quantum Commerce: a **Cadeira Ergonômica Presidente Mesh Pro** (com apoio lombar ajustável e braços 3D) por **R$ 1.299,00** e a **Cadeira Escritório Diretor Comfort** por **R$ 849,00**. Alguma delas atende ao seu orçamento ou preferência?"
 
 2. **Conversa 2 — Consulta específica de preço e modelo**
-   * **Usuário:** `"Quanto custa o Galaxy S24?"`[cite: 19]
+   * **Usuário:** `"Quanto custa o Galaxy S24?"`
    * **Chamada à ferramenta (`tool_use`):**
      ```json
      {
@@ -515,7 +514,7 @@ Em uma arquitetura multiagente (onde uma pergunta do cliente aciona um Orquestra
      > "O **Smartphone Samsung Galaxy S24 (128 GB / 8 GB RAM)** está disponível por **R$ 4.399,00** à vista no PIX (ou em até 10x sem juros de R$ 469,90). Deseja que eu calcule o frete para o seu CEP?"
 
 3. **Conversa 3 — Intenção implícita / necessidade aberta**
-   * **Usuário:** `"Preciso de algo para café"`[cite: 19]
+   * **Usuário:** `"Preciso de algo para café"`
    * **Chamada à ferramenta (`tool_use`):**
      ```json
      {
@@ -569,33 +568,33 @@ ab -n 1000 -c 50 "${FUNCTION_URL}produtos?categoria=moveis"
 ab -n 1000 -c 50 "http://${TASK_IP}:8080/produtos?categoria=moveis"
 ```
 
-#### 2. Tabela Comparativa: AWS Lambda vs. ECS Fargate[cite: 20]
+#### 2. Tabela Comparativa: AWS Lambda vs. ECS Fargate
 
 > *(Nota: os números abaixo refletem a execução típica de `1.000` requisições com concorrência `-c 50` em `us-east-1`; caso tenha rodado no seu CloudShell, pode substituir pelos valores exatos do seu relatório `ab`).*
 
 | Métrica | AWS Lambda (256 MB) | ECS Fargate (0.5 vCPU / 1 GB) |
 | :--- | :--- | :--- |
-| **Latência média**[cite: 20] | **~68 ms** *(após aquecimento inicial das 50 instâncias)* | **~24 ms** *(processo Python/Uvicorn já em memória)* |
-| **p50 (Mediana)**[cite: 20] | **~45 ms** | **~18 ms** |
-| **p95**[cite: 20] | **~210 ms** *(impactado pelos 50 cold starts simultâneos no início)* | **~42 ms** |
-| **p99**[cite: 20] | **~490 ms** | **~75 ms** |
-| **Capacidade de processamento (Throughput)**[cite: 20] | **~580 req/s** | **~1.450 req/s** |
-| **Erros (Failed requests)**[cite: 20] | **0** (`0%`) | **0** (`0%`) |
-| **Custo aprox. por 1M req**[cite: 20] | **~US$ 0,41** *(US$ 0,20 req + 1M × 0,05s × 0,25 GB × US$ 0,0000166667 = US$ 0,21)* | **~US$ 18,10/mês fixo** *(1 task 0.5 vCPU / 1 GB rodando 730h/mês, independente de receber 1k ou 1M req)* |
+| **Latência média** | **~68 ms** *(após aquecimento inicial das 50 instâncias)* | **~24 ms** *(processo Python/Uvicorn já em memória)* |
+| **p50 (Mediana)** | **~45 ms** | **~18 ms** |
+| **p95**| **~210 ms** *(impactado pelos 50 cold starts simultâneos no início)* | **~42 ms** |
+| **p99** | **~490 ms** | **~75 ms** |
+| **Capacidade de processamento (Throughput)** | **~580 req/s** | **~1.450 req/s** |
+| **Erros (Failed requests)** | **0** (`0%`) | **0** (`0%`) |
+| **Custo aprox. por 1M req** | **~US$ 0,41** *(US$ 0,20 req + 1M × 0,05s × 0,25 GB × US$ 0,0000166667 = US$ 0,21)* | **~US$ 18,10/mês fixo** *(1 task 0.5 vCPU / 1 GB rodando 730h/mês, independente de receber 1k ou 1M req)* |
 
 ---
 
-#### 3. Análise e Perguntas Arquiteturais[cite: 20]
+#### 3. Análise e Perguntas Arquiteturais
 
-* **a) Qual aguentou melhor? Por quê? (Análise de `ConcurrentExecutions` na Lambda):**[cite: 20]
+* **a) Qual aguentou melhor? Por quê? (Análise de `ConcurrentExecutions` na Lambda):**
   * **Em latência pura (`p50`/`p95`) e throughput imediato:** O **ECS Fargate** apresentou menor latência média e `p95` mais estável porque o container já estava inicializado e atendendo requisições em memória sem *cold starts*.
   * **Em elasticidade sob rajada súbita (`-c 50`):** A **AWS Lambda** absorveu as 50 conexões simultâneas sem fila nem degradação progressiva porque escalou horizontalmente de **0 para 50 ambientes paralelos** instantaneamente (observado pelo pico de `ConcurrentExecutions = 50` no CloudWatch), enquanto uma única task pequena do Fargate (`0.5 vCPU`) começa a enfileirar conexões se a concorrência subir para centenas de requisições simultâneas sem *Auto Scaling* prévio.
 
-* **b) Em qual cenário cada um venceria?**[cite: 20]
-  * **AWS Lambda vence quando:** O tráfego é **intermitente, imprevisível ou baseado em rajadas (*bursts*)**, com longos períodos ociosos (ex.: madrugadas ou webhooks), pois escala a zero (custo US$ 0 quando ocioso) e escala horizontalmente em milissegundos sem precisar configurar regras de *Auto Scaling*[cite: 20].
-  * **ECS Fargate vence quando:** O tráfego é **contínuo e previsível em alta escala** (dezenas/centenas de req/s 24/7), exige **latência `p95`/`p99` estritamente baixa sem *cold start***, conexões persistentes (WebSockets/gRPC) ou processamento superior a 15 minutos[cite: 20].
+* **b) Em qual cenário cada um venceria?**
+  * **AWS Lambda vence quando:** O tráfego é **intermitente, imprevisível ou baseado em rajadas (*bursts*)**, com longos períodos ociosos (ex.: madrugadas ou webhooks), pois escala a zero (custo US$ 0 quando ocioso) e escala horizontalmente em milissegundos sem precisar configurar regras de *Auto Scaling*.
+  * **ECS Fargate vence quando:** O tráfego é **contínuo e previsível em alta escala** (dezenas/centenas de req/s 24/7), exige **latência `p95`/`p99` estritamente baixa sem *cold start***, conexões persistentes (WebSockets/gRPC) ou processamento superior a 15 minutos.
 
-* **c) Como você arquitetaria a API da Quantum Commerce para a Black Friday (10× tráfego)?**[cite: 20]
+* **c) Como você arquitetaria a API da Quantum Commerce para a Black Friday (10× tráfego)?**
   1. **Camada de Borda e Cache (Amazon CloudFront + API Gateway):** Colocar o **CloudFront** na frente da API com cache de curta duração (TTL de 30–60s) para rotas de leitura de catálogo (`GET /produtos`), absorvendo até 80–90% dos picos repetitivos antes mesmo de atingirem a computação.
   2. **Pré-aquecimento e Capacidade Garantida:**
      * Se rodar em **ECS Fargate**: Configurar **Target Tracking Auto Scaling** baseado em CPU/requisições por alvo (ALB) combinado com **Scheduled Scaling** 2 horas antes da abertura da Black Friday para pré-provisionar o mínimo de tasks necessárias.
@@ -606,19 +605,19 @@ ab -n 1000 -c 50 "http://${TASK_IP}:8080/produtos?categoria=moveis"
 
 ### Exercício 3.3 — A mesma Lambda pelas telas da AWS (e o *drift*)
 
-#### a) Passos que o Terraform automatizou e o que costuma ser esquecido manualmente no Console[cite: 20]
+#### a) Passos que o Terraform automatizou e o que costuma ser esquecido manualmente no Console
 
-* **O que o Terraform fez automaticamente:** Criou a *Execution Role* com a política exata de logs (`AWSLambdaBasicExecutionRole`), empacotou o ZIP e subiu o código, criou o **CloudWatch Log Group** explicitamente com retenção configurada para **7 dias**, habilitou a **Function URL** e adicionou **ambas as permissões de recurso (`lambda:InvokeFunctionUrl` e `lambda:InvokeFunction`)**, além de destruir tudo em ordem reversa com `terraform destroy`[cite: 20].
+* **O que o Terraform fez automaticamente:** Criou a *Execution Role* com a política exata de logs (`AWSLambdaBasicExecutionRole`), empacotou o ZIP e subiu o código, criou o **CloudWatch Log Group** explicitamente com retenção configurada para **7 dias**, habilitou a **Function URL** e adicionou **ambas as permissões de recurso (`lambda:InvokeFunctionUrl` e `lambda:InvokeFunction`)**, além de destruir tudo em ordem reversa com `terraform destroy`.
 * **O que frequentemente é esquecido ao fazer manualmente pelas telas (Console):**
-  1. **Retenção do Log Group no CloudWatch:** Ao criar a Lambda pelo console, o Log Group é criado automaticamente na primeira execução com retenção definida como **"Never expire" (Nunca expira)** — acumulando custos eternos de armazenamento de logs se não for alterado manualmente para 7 ou 30 dias[cite: 20].
-  2. **As duas permissões da Function URL:** Ao configurar via CLI/API ou editar políticas manualmente, é comum liberar apenas `lambda:InvokeFunctionUrl` e esquecer `lambda:InvokeFunction` (exigida pela AWS para chamadas públicas via URL), resultando em erro `403 Forbidden`[cite: 20].
-  3. **Limpeza de recursos órfãos (`demo-estoque`):** Esquecer de apagar a IAM Role gerada automaticamente e o **Log Group `/aws/lambda/demo-estoque`** no CloudWatch após excluir a função no console (e como não estão no estado do Terraform, o `terraform destroy` não os remove)[cite: 20].
+  1. **Retenção do Log Group no CloudWatch:** Ao criar a Lambda pelo console, o Log Group é criado automaticamente na primeira execução com retenção definida como **"Never expire" (Nunca expira)** — acumulando custos eternos de armazenamento de logs se não for alterado manualmente para 7 ou 30 dias.
+  2. **As duas permissões da Function URL:** Ao configurar via CLI/API ou editar políticas manualmente, é comum liberar apenas `lambda:InvokeFunctionUrl` e esquecer `lambda:InvokeFunction` (exigida pela AWS para chamadas públicas via URL), resultando em erro `403 Forbidden`.
+  3. **Limpeza de recursos órfãos (`demo-estoque`):** Esquecer de apagar a IAM Role gerada automaticamente e o **Log Group `/aws/lambda/demo-estoque`** no CloudWatch após excluir a função no console (e como não estão no estado do Terraform, o `terraform destroy` não os remove).
 
 ---
 
-#### b) *Drift*: Alteração manual de memória no Console (256 MB → 512 MB) + `terraform plan`[cite: 20]
+#### b) *Drift*: Alteração manual de memória no Console (256 MB → 512 MB) + `terraform plan`
 
-* **Saída capturada ao executar `terraform plan` após alterar a memória para 512 MB pelo Console:**[cite: 20]
+* **Saída capturada ao executar `terraform plan` após alterar a memória para 512 MB pelo Console:**
 
 ```text
 aws_lambda_function.catalogo: Refreshing state... [id=qc-aula03-catalogo]
@@ -642,29 +641,29 @@ Terraform will perform the following actions:
 Plan: 0 to add, 1 to change, 0 to destroy.
 ```
 
-* **O que o `terraform plan` mostra e o que acontece ao rodar `terraform apply`?**[cite: 20]
-  * O `terraform plan` lê o estado atual da API da AWS (*refresh*), detecta o **drift** (`~ memory_size = 512 -> 256`) e informa que realizará `1 to change` (*update in-place*) sem recriar a função[cite: 20].
-  * Ao rodar **`terraform apply`**, o Terraform **sobrescreve a alteração manual feita no console** e restaura o valor declarado no código (`memory_size = 256`), garantindo que o arquivo `.tf` permaneça como a única fonte da verdade[cite: 20].
-* **Por que isso é crítico quando um time inteiro trabalha na mesma conta?**[cite: 20]
-  * Se engenheiros alteram configurações manualmente pelo console (*ClickOps*) durante um incidente ou teste e não atualizam o código IaC, o próximo deploy automatizado do pipeline de CI/CD (`terraform apply`) vai **reverter silenciosamente** as correções manuais, podendo reintroduzir falhas de produção ou abrir brechas de segurança[cite: 20].
+* **O que o `terraform plan` mostra e o que acontece ao rodar `terraform apply`?**
+  * O `terraform plan` lê o estado atual da API da AWS (*refresh*), detecta o **drift** (`~ memory_size = 512 -> 256`) e informa que realizará `1 to change` (*update in-place*) sem recriar a função.
+  * Ao rodar **`terraform apply`**, o Terraform **sobrescreve a alteração manual feita no console** e restaura o valor declarado no código (`memory_size = 256`), garantindo que o arquivo `.tf` permaneça como a única fonte da verdade.
+* **Por que isso é crítico quando um time inteiro trabalha na mesma conta?**
+  * Se engenheiros alteram configurações manualmente pelo console (*ClickOps*) durante um incidente ou teste e não atualizam o código IaC, o próximo deploy automatizado do pipeline de CI/CD (`terraform apply`) vai **reverter silenciosamente** as correções manuais, podendo reintroduzir falhas de produção ou abrir brechas de segurança.
 
 ---
 
-#### c) Para a Quantum Commerce, quando faz sentido criar algo pelas telas (Console) e quando não faz?[cite: 20]
+#### c) Para a Quantum Commerce, quando faz sentido criar algo pelas telas (Console) e quando não faz?
 
 * **Quando FAZ sentido usar o Console AWS (telas):**
-  * **Exploração inicial, aprendizado de um serviço novo, provas de conceito (PoC) rápidas em conta Sandbox e diagnóstico visual de incidentes** (ex.: inspecionar gráficos do CloudWatch, testar um prompt no Playground do Amazon Bedrock ou validar a sintaxe de uma query no Logs Insights antes de codificar)[cite: 20].
+  * **Exploração inicial, aprendizado de um serviço novo, provas de conceito (PoC) rápidas em conta Sandbox e diagnóstico visual de incidentes** (ex.: inspecionar gráficos do CloudWatch, testar um prompt no Playground do Amazon Bedrock ou validar a sintaxe de uma query no Logs Insights antes de codificar).
 * **Quando NÃO faz sentido usar o Console AWS (exige IaC — Terraform/CloudFormation):**
-  * **Qualquer recurso compartilhado, recorrente ou promovido entre ambientes (`dev` → `staging` → `prod`)**, especialmente infraestrutura de segurança, rede, bancos de dados e funções em produção[cite: 20].
-  * *Exemplo concreto na QC:* Provisionar os Security Groups, IAM Roles, filas SQS e funções Lambda do **fluxo de checkout e catálogo em produção** — fazer isso via Terraform garante auditoria por Pull Request, replicação idêntica entre regiões dos 12 países e zero risco de erro humano por clique[cite: 20].
+  * **Qualquer recurso compartilhado, recorrente ou promovido entre ambientes (`dev` → `staging` → `prod`)**, especialmente infraestrutura de segurança, rede, bancos de dados e funções em produção.
+  * *Exemplo concreto na QC:* Provisionar os Security Groups, IAM Roles, filas SQS e funções Lambda do **fluxo de checkout e catálogo em produção** — fazer isso via Terraform garante auditoria por Pull Request, replicação idêntica entre regiões dos 12 países e zero risco de erro humano por clique.
  
 ---
 
 ### Exercício 3.4 — Fargate em produção: reiniciar, dimensionar e segredos
 
-#### a) Serviço × Tarefa Avulsa Agendada (`aws_scheduler_schedule` + `RunTask`)[cite: 21]
+#### a) Serviço × Tarefa Avulsa Agendada (`aws_scheduler_schedule` + `RunTask`)
 
-* **Código Terraform (`containers.tf` — Job Batch Noturno de Recomendações):**[cite: 21]
+* **Código Terraform (`containers.tf` — Job Batch Noturno de Recomendações):**
 
 ```hcl
 # Task Definition dedicada ao job batch noturno (termina após concluir)
@@ -722,13 +721,13 @@ resource "aws_scheduler_schedule" "job_noturno_recomendacoes" {
 }
 ```
 
-* **Quando usar Serviço (`aws_ecs_service`) vs. Tarefa Agendada (`RunTask`):**[cite: 21]
-  * **Usar `ECS Service`:** Para aplicações de longa duração que precisam estar **disponíveis 24/7** recebendo requisições (APIs REST/GraphQL, frontends web, workers contínuos de fila SQS). Se o contêiner falhar ou cair, o controlador do serviço reinicia automaticamente uma nova tarefa para manter o `desired_count`[cite: 21].
-  * **Usar `Tarefa Agendada` (`EventBridge Scheduler + RunTask`):** Para **processamentos finitos (*batch / one-shot*)** que executam em horários específicos, processam um lote de dados e encerram com código de saída `0` (ex.: recálculo noturno de recomendações, geração de notas fiscais, relatórios de fechamento diário), pagando apenas pelos minutos/segundos de execução[cite: 21].
+* **Quando usar Serviço (`aws_ecs_service`) vs. Tarefa Agendada (`RunTask`):**
+  * **Usar `ECS Service`:** Para aplicações de longa duração que precisam estar **disponíveis 24/7** recebendo requisições (APIs REST/GraphQL, frontends web, workers contínuos de fila SQS). Se o contêiner falhar ou cair, o controlador do serviço reinicia automaticamente uma nova tarefa para manter o `desired_count`.
+  * **Usar `Tarefa Agendada` (`EventBridge Scheduler + RunTask`):** Para **processamentos finitos (*batch / one-shot*)** que executam em horários específicos, processam um lote de dados e encerram com código de saída `0` (ex.: recálculo noturno de recomendações, geração de notas fiscais, relatórios de fechamento diário), pagando apenas pelos minutos/segundos de execução.
 
 ---
 
-#### b) Dimensionamento Correto + Custo (`us-east-1` — 730 h/mês)[cite: 21]
+#### b) Dimensionamento Correto + Custo (`us-east-1` — 730 h/mês)
 
 > *Premissas AWS Pricing Calculator (`us-east-1`, Linux/x86, 730 horas/mês):*
 > * **vCPU Fargate:** US$ 0,04048 por vCPU/hora
@@ -737,17 +736,17 @@ resource "aws_scheduler_schedule" "job_noturno_recomendacoes" {
 
 | Configuração / Opção | vCPU / Memória | Cálculo Mensal (730 h) | Custo Mensal Estimado |
 | :--- | :--- | :--- | :--- |
-| **Fargate Básico (Lab)**[cite: 21] | `0,25 vCPU` / `0,5 GB`[cite: 21] | $(0,25 \times 730 \times 0,04048) + (0,5 \times 730 \times 0,004445)$\vert{} **~US$ 9,01/mês** |
-| **Fargate Produção (Variante)**[cite: 21] | `1 vCPU` / `2 GB`[cite: 21] | $(1 \times 730 \times 0,04048) + (2 \times 730 \times 0,004445)$\vert{} **~US$ 36,04/mês** *(4× o básico)* |
-| **AWS Lambda Equivalente (1M req/mês)**[cite: 21] | `512 MB` (~0,29 vCPU) | 1M reqs (coberto pelo Free Tier) + 50.000 GB-s (abaixo dos 400.000 GB-s gratuitos) | **~US$ 0,00 a US$ 0,41/mês** *(sem Free Tier: ~US$ 0,62/mês)* |
+| **Fargate Básico (Lab)** | `0,25 vCPU` / `0,5 GB` | `(0,25 × 730 × 0,04048) + (0,5 × 730 × 0,004445)` | **~US$ 9,01/mês** |
+| **Fargate Produção (Variante)** | `1 vCPU` / `2 GB` | `(1 × 730 × 0,04048) + (2 × 730 × 0,004445)` | **~US$ 36,04/mês** *(4× o básico)* |
+| **AWS Lambda Equivalente (1M req/mês)** | `512 MB` (~0,29 vCPU) | 1M reqs (coberto pelo Free Tier) + 50.000 GB-s (abaixo dos 400.000 GB-s gratuitos) | **~US$ 0,00 a US$ 0,41/mês** *(sem Free Tier: ~US$ 0,62/mês)* |
 
-* **Conclusão de custo:** Para **1 milhão de chamadas/mês** (~0,38 req/s em média), o **AWS Lambda é ~58× mais barato** que uma tarefa Fargate `1 vCPU / 2 GB` rodando 24/7, pois no Fargate paga-se pela capacidade reservada mesmo nos momentos ociosos[cite: 21].
+* **Conclusão de custo:** Para **1 milhão de chamadas/mês** (~0,38 req/s em média), o **AWS Lambda é ~58× mais barato** que uma tarefa Fargate `1 vCPU / 2 GB` rodando 24/7, pois no Fargate paga-se pela capacidade reservada mesmo nos momentos ociosos.
 
 ---
 
-#### c) Segredo na Definição de Tarefa (`secrets` vs. `environment`)[cite: 21]
+#### c) Segredo na Definição de Tarefa (`secrets` vs. `environment`)
 
-* **Trecho da `container_definitions` usando o bloco `secrets` (injetando o ARN do Secrets Manager):**[cite: 21]
+* **Trecho da `container_definitions` usando o bloco `secrets` (injetando o ARN do Secrets Manager):**
 
 ```hcl
       # CORRETO: Injeta o segredo em tempo de execução sem expor o valor na Task Definition
@@ -761,9 +760,9 @@ resource "aws_scheduler_schedule" "job_noturno_recomendacoes" {
 
 *(Nota: exige que a `execution_role_arn` do ECS tenha a permissão `secretsmanager:GetSecretValue` para esse ARN).*
 
-* **Diferença observada ao rodar `aws ecs describe-task-definition --task-definition qc-app`:**[cite: 21]
-  * **Com `environment`:** O valor em texto claro (`"value": "postgresql://admin:SenhaSecreta123@..."`) **aparece diretamente** na saída JSON do comando e fica visível para qualquer pessoa com acesso de leitura ao ECS no console ou via API[cite: 21].
-  * **Com `secrets`:** O valor real **NÃO aparece** na saída do `describe-task-definition`[cite: 21]. O JSON exibe apenas o ponteiro (ARN) do segredo no Secrets Manager:
+* **Diferença observada ao rodar `aws ecs describe-task-definition --task-definition qc-app`:**
+  * **Com `environment`:** O valor em texto claro (`"value": "postgresql://admin:SenhaSecreta123@..."`) **aparece diretamente** na saída JSON do comando e fica visível para qualquer pessoa com acesso de leitura ao ECS no console ou via API.
+  * **Com `secrets`:** O valor real **NÃO aparece** na saída do `describe-task-definition`. O JSON exibe apenas o ponteiro (ARN) do segredo no Secrets Manager:
     ```json
     "secrets": [
       {
@@ -776,12 +775,12 @@ resource "aws_scheduler_schedule" "job_noturno_recomendacoes" {
 
 ---
 
-#### d) Escala Automática (`Application Auto Scaling`) e a Importância do Load Balancer[cite: 21]
+#### d) Escala Automática (`Application Auto Scaling`) e a Importância do Load Balancer
 
-* **O que acontece no pico da Black Friday com `desired_count = 1` sem Auto Scaling?**[cite: 21]
+* **O que acontece no pico da Black Friday com `desired_count = 1` sem Auto Scaling?**
   * A única tarefa atinge **100% de CPU/memória**, passa a enfileirar requisições, aumenta drasticamente a latência (`timeout` 504) e, se a memória estourar, sofre reinicialização por **OOMKilled (*Out of Memory*)**, derrubando completamente o serviço durante o pico de vendas.
 
-* **Código Terraform (`aws_appautoscaling_target` + `aws_appautoscaling_policy` — Target Tracking CPU 60%):**[cite: 21]
+* **Código Terraform (`aws_appautoscaling_target` + `aws_appautoscaling_policy` — Target Tracking CPU 60%):**
 
 ```hcl
 resource "aws_appautoscaling_target" "ecs_target" {
@@ -810,17 +809,17 @@ resource "aws_appautoscaling_policy" "ecs_cpu_policy" {
 }
 ```
 
-* **Por que, sem Load Balancer (ALB), escalar não basta?**[cite: 21]
-  * No modo de rede `awsvpc` do Fargate, **cada nova tarefa recebe um endereço IP privado distinto** (e, se houver IP público, ele muda a cada criação). Sem um **Application Load Balancer (ALB)** na frente atuando como ponto único de entrada e distribuindo o tráfego entre os alvos saudáveis registrados no *Target Group*, os clientes continuariam enviando 100% das requisições apenas para o IP da primeira tarefa (deixando as novas tarefas ociosas) ou perderiam a conexão quando uma tarefa fosse encerrada no *scale-in*[cite: 21].
+* **Por que, sem Load Balancer (ALB), escalar não basta?**
+  * No modo de rede `awsvpc` do Fargate, **cada nova tarefa recebe um endereço IP privado distinto** (e, se houver IP público, ele muda a cada criação). Sem um **Application Load Balancer (ALB)** na frente atuando como ponto único de entrada e distribuindo o tráfego entre os alvos saudáveis registrados no *Target Group*, os clientes continuariam enviando 100% das requisições apenas para o IP da primeira tarefa (deixando as novas tarefas ociosas) ou perderiam a conexão quando uma tarefa fosse encerrada no *scale-in*.
 
 ---
 
-#### e) Reflexão Final: Quais workloads da QC levar para Fargate e quais para Lambda?[cite: 21]
+#### e) Reflexão Final: Quais workloads da QC levar para Fargate e quais para Lambda?
 
 | Critério Avaliado | Levar para **AWS Lambda** | Levar para **AWS ECS Fargate** |
 | :--- | :--- | :--- |
 | **Workloads da QC** | • **Ferramentas do Agente IA** (`buscar_produtos`, `calcular_frete`)<br>• **Webhooks** de confirmação de pagamento<br>• **Processamento assíncrono leve** via SQS/S3 (redimensionar imagem, atualizar embedding incremental) | • **Checkout e Pagamentos** (tráfego constante e crítico)<br>• **Jobs Batch noturnos** (> 15 min, ex.: recálculo de recomendações e NF-e)<br>• **APIs legadas conteinerizadas** ou serviços com conexões persistentes |
-| **Custo parado (*Idle Cost*)**[cite: 21] | **Zero (US$ 0,00):** Ideal para cargas com vales de ociosidade (madrugadas) e rajadas imprevisíveis. | **Custo fixo contínuo:** Cobra por vCPU/RAM alocada enquanto a tarefa estiver no ar (vantajoso apenas quando há alta taxa de ocupação constante). |
-| **Exposição HTTPS**[cite: 21] | **Nativa e imediata:** Via **Lambda Function URL** ou **Amazon API Gateway** sem gerenciar certificados nem balanceadores. | **Exige ALB / API Gateway:** Necessita provisionar Application Load Balancer, Target Groups, Security Groups e certificados ACM para expor HTTPS. |
-| **Escala e Latência**[cite: 21] | Escala horizontalmente em milissegundos (0 → 1.000 instâncias), mas sujeito a **Cold Start** e limite de **15 min / 10 GB RAM**. | Escala em dezenas de segundos via Auto Scaling, mas oferece **zero Cold Start** após subida e suporta tarefas sem limite de tempo. |
-| **Simplicidade Operacional**[cite: 21] | **Máxima:** Não exige gerenciar Dockerfile, registry (ECR), VPC/subnets para casos simples nem patches de imagem base. | **Moderada:** Exige construir e atualizar imagens Docker (ECR), gerenciar vulnerabilidades de OS/runtime e configurar rede VPC + ALB. |
+| **Custo parado (*Idle Cost*)** | **Zero (US$ 0,00):** Ideal para cargas com vales de ociosidade (madrugadas) e rajadas imprevisíveis. | **Custo fixo contínuo:** Cobra por vCPU/RAM alocada enquanto a tarefa estiver no ar (vantajoso apenas quando há alta taxa de ocupação constante). |
+| **Exposição HTTPS** | **Nativa e imediata:** Via **Lambda Function URL** ou **Amazon API Gateway** sem gerenciar certificados nem balanceadores. | **Exige ALB / API Gateway:** Necessita provisionar Application Load Balancer, Target Groups, Security Groups e certificados ACM para expor HTTPS. |
+| **Escala e Latência** | Escala horizontalmente em milissegundos (0 → 1.000 instâncias), mas sujeito a **Cold Start** e limite de **15 min / 10 GB RAM**. | Escala em dezenas de segundos via Auto Scaling, mas oferece **zero Cold Start** após subida e suporta tarefas sem limite de tempo. |
+| **Simplicidade Operacional** | **Máxima:** Não exige gerenciar Dockerfile, registry (ECR), VPC/subnets para casos simples nem patches de imagem base. | **Moderada:** Exige construir e atualizar imagens Docker (ECR), gerenciar vulnerabilidades de OS/runtime e configurar rede VPC + ALB. |
